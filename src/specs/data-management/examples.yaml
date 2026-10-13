@@ -553,6 +553,7 @@ components:
       value:
         - hierarchyId: 7b3f9a10-0001-4c2d-8e3f-000000000001
           name: Administrative hierarchy
+          description: This hierarchy contains spatial units that represent administrative boundaries
           mandantId: 3c9f8b12-0001-4a1b-9c33-1a2b3c4d5e01
           isPublic: false
           members:
