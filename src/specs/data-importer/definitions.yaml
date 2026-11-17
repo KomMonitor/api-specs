@@ -145,7 +145,8 @@ components:
             - OGCAPI_FEATURES
         parameters:
           type: array
-          description: list with descriptions of additional parameters that are required for retrieving datasets from a datasource
+          nullable: true
+          description: Parameter details from GET /datasourceTypes/{type}; omitted or null in catalog lists. HTTP uses URL, OGCAPI_FEATURES uses url. Load details before preparing executable requests.
           items:
             $ref: "#/components/schemas/ParameterType"
 
@@ -189,7 +190,6 @@ components:
       description: Definitions for mapping datasource properties to required properties for spatial units and georesources
       type: object
       required:
-        - idProperty
         - nameProperty
         - keepAttributes
         - keepMissingOrNullValueAttributes
@@ -226,7 +226,6 @@ components:
       type: object
       required:
         - spatialReferenceKeyProperty
-        - indicatorValueProperty
         - keepMissingOrNullValueIndicator
       properties:
         spatialReferenceKeyProperty:
@@ -234,7 +233,7 @@ components:
           description: property that contains the identifier of the spatial feature to which the values shall be applied
         timeseriesMappings:
           type: array
-          description: list of property mappings for timeseries values
+          description: List of property mappings for timeseries values. The value property belongs to each TimeseriesMappingType, not to the indicator mapping object. Preview requires at least one mapping; the base generated model keeps this list optional.
           items:
             $ref: "#/components/schemas/TimeseriesMappingType"
         keepMissingOrNullValueIndicator:
@@ -264,7 +263,10 @@ components:
           description: property that contains the timestamp (year, month and date) according to ISO 8601 (e.g. 2018-01-30)
 
     AggregationType:
-      description: Definition of an aggregation for a higher spatial unit
+      description: Existing indicator-update and preview aggregation definition. The indicator identity is
+        inherited from the existing base target. Additional spatial units and nonblank source key columns must
+        each be unique, and targets must differ from the base spatial unit. Metadata comes from the existing
+        target adapter and grants no rights. The server validates definitions before conversion.
       type: object
       required:
         - aggregateFunction
@@ -282,10 +284,39 @@ components:
             - SUM
             - MEDIAN
         indicatorPutBody:
-          $ref: "../data-management/kommonitor_dataAccessAPI.yaml#/components/schemas/IndicatorPUTInputType"
+          $ref: "#/components/schemas/AggregationTargetBody"
         spatialReferenceKeyProperty:
           type: string
+          pattern: '\S'
           description: property that contains the identifier of the spatial feature to which the aggregated values shall be applied
+
+    AggregationTargetBody:
+      type: object
+      description: Importer view of the existing IndicatorPUTInputType metadata. Omitted indicatorValues uses
+        the generated empty-list default. The existing import encoder replaces these values with calculated
+        output. This does not change the Data Management API or confer target permissions.
+      required:
+        - permissions
+        - applicableSpatialUnit
+        - isPublic
+        - ownerId
+      properties:
+        permissions:
+          $ref: "../data-management/kommonitor_dataAccessAPI.yaml#/components/schemas/IndicatorPUTInputType/properties/permissions"
+        applicableSpatialUnit:
+          type: string
+          pattern: '\S'
+          description: Existing import-contract spatial-unit name (spatialUnitLevel). Preview resolves it through the accessible user-token-bound catalogue and returns the actual spatialUnitId. Final import and importedAggregations.spatialUnit retain names.
+        ownerId:
+          type: string
+          pattern: '\S'
+        isPublic:
+          $ref: "../data-management/kommonitor_dataAccessAPI.yaml#/components/schemas/IndicatorPUTInputType/properties/isPublic"
+        indicatorValues:
+          type: array
+          default: []
+          items:
+            $ref: "../data-management/kommonitor_dataAccessAPI.yaml#/components/schemas/IndicatorPUTInputType/properties/indicatorValues/items"
 
     AttributeMappingType:
       description: Definitions for mapping of additional attributes of datasets from a data source
@@ -318,7 +349,7 @@ components:
       properties:
         name:
           type: string
-          description: unique name of the converter
+          description: Unique runtime catalog name, resolved using GET /converters/{name}. Names are extensible and must not be hard-coded from MIME type alone.
         mimeTypes:
           type: array
           description: list of MIME-types of the source format according to https://www.iana.org/assignments/media-types/media-types.xhtml that are supported by the converter
@@ -339,7 +370,8 @@ components:
           description: Default encoding that will be expected by converter.
         parameters:
           type: array
-          description: list with descriptions of additional parameters that are required for decoding a certain dataset format
+          nullable: true
+          description: Parameter details from GET /converters/{name}; omitted or null in catalog lists. mandatory identifies required values. Names and casing must be preserved.
           items:
             $ref: "#/components/schemas/ParameterType"
         datasources:
@@ -360,7 +392,7 @@ components:
       properties:
         name:
           type: string
-          description: unique name of the converter
+          description: Unique runtime catalog name, resolved using GET /converters/{name}. Names are extensible and must not be hard-coded from MIME type alone.
         mimeType:
           type: string
           description: the MIME-type of the source format according to https://www.iana.org/assignments/media-types/media-types.xhtml
@@ -403,10 +435,10 @@ components:
           description: description of the parameter
         mandatory:
           type: boolean
-          description: indicates wether the parameter is mandatory or optional
+          description: Indicates whether the exact case-sensitive parameter name requires a value. Load detail definitions before preparing an executable request.
         type:
           type: string
-          description: type of the parameter
+          description: Catalog data type. STRING is serialized as string. X_Koordinatenspalte_Rechtswert and Y_Koordinatenspalte_Hochwert are STRING column references, not numeric coordinate literals. CRS is a separate mandatory string parameter.
           enum:
             - string
             - number
@@ -456,6 +488,9 @@ components:
             type: string
         importedAggregations:
           type: array
+          description: Per-target calculated results in dryRun, without writes or proof of all target write
+            permissions. After commit interpret together with importedFeatures and errors. A successful base
+            import can coexist with failed aggregates; no transaction or automatic safe retry is promised.
           items:
             $ref: "#/components/schemas/ImportedAggregationsType"
         errors:
@@ -470,7 +505,9 @@ components:
             type: string
 
     ImportedAggregationsType:
-      description: Contains information about imported aggregated features
+      description: Contains information about calculated aggregates in dryRun or imported aggregates after
+        commit. Preserve separate base and aggregate errors. Missing response after a possible write leaves
+        the outcome unknown and must not trigger automatic retry.
       type: object
       required:
         - spatialUnit

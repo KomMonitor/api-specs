@@ -21,6 +21,12 @@ tags:
     description: "Municipal indicators that provide statiscial time series information"
 
 paths:
+  /analysis/{id}:
+    $ref: "./analysis.yaml#/paths/~1analysis~1{id}"
+  /analysis/{id}/preview:
+    $ref: "./analysis.yaml#/paths/~1analysis~1{id}~1preview"
+  /analysis:
+    $ref: "./analysis.yaml#/paths/~1analysis"
   ######## SpatialUnits
   /spatial-units:
     post:
@@ -282,7 +288,7 @@ paths:
       operationId: "getConverters"
       responses:
         "200":
-          description: "List of all available converters"
+          description: "Runtime catalog short forms without parameter details. Resolve the selected name through GET /converters/{name}; MIME, schemas, encodings and datasource compatibility remain authoritative."
           content:
             application/json:
               schema:
@@ -315,7 +321,7 @@ paths:
             type: string
       responses:
         "200":
-          description: "A converter"
+          description: "Full runtime converter definition with exact parameter names, types and mandatory flags, MIME types, schemas, encodings and supported datasources. Names are extensible, not an API enum."
           content:
             application/json:
               schema:
@@ -346,7 +352,7 @@ paths:
       operationId: "getSupportedDataSourceTypes"
       responses:
         "200":
-          description: "List of all available datasource types"
+          description: "Runtime datasource short forms containing type without parameter details. Resolve the selected type through GET /datasourceTypes/{type}."
           content:
             application/json:
               schema:
@@ -379,7 +385,7 @@ paths:
             type: string
       responses:
         "200":
-          description: "A datasource type"
+          description: "Full runtime datasource definition with exact case-sensitive parameter names, types and mandatory flags. OGCAPI_FEATURES requires url, bbox and bboxType, with optional filter."
           content:
             application/json:
               schema:
@@ -402,3 +408,8 @@ paths:
 externalDocs:
   description: "Find out more about Swagger"
   url: "http://swagger.io"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

@@ -1,0 +1,956 @@
+# Source contract adapted to OpenAPI 3.0.3. Shared importer DTOs remain in definitions.yaml.
+paths:
+  /analysis:
+    post:
+      operationId: analyzeSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisRequest'
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                request:
+                  $ref: '#/components/schemas/AnalysisRequest'
+                file:
+                  type: string
+                  format: binary
+              required:
+              - request
+            encoding:
+              request:
+                contentType: application/json
+      responses:
+        '201':
+          description: Bounded structural analysis and caller-owned temporary snapshot. Source-first analysis returns
+            source.dataSource null; the FILE definition is returned only by error-free final preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisResponse'
+        '400':
+          description: Invalid source, unsupported interpretation or missing required converter parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authenticated owner required, including installations without the legacy security filter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Source or analysis missing, foreign or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Configured source/archive/structure resource limit exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Owner/global session or retained-memory admission limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearerAuth: []
+  /analysis/{id}/preview:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Opaque caller-owned analysis identifier.
+    post:
+      operationId: previewAnalysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+      responses:
+        '200':
+          description: Actual existing-converter output. Fingerprint binds source bytes and the complete preview
+            request. The frontend must discard stale responses after input changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewResponse'
+        '400':
+          description: Invalid source, unsupported interpretation or missing required converter parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authenticated owner required, including installations without the legacy security filter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Source or analysis missing, foreign or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Configured source/archive/structure resource limit exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Owner/global session or retained-memory admission limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearerAuth: []
+  /analysis/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Opaque caller-owned analysis identifier.
+    delete:
+      operationId: deleteAnalysis
+      responses:
+        '204':
+          description: Caller-owned session and snapshot removed.
+        '400':
+          description: Invalid source, unsupported interpretation or missing required converter parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authenticated owner required, including installations without the legacy security filter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Source or analysis missing, foreign or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Configured source/archive/structure resource limit exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Owner/global session or retained-memory admission limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ParameterValueType:
+      $ref: ./definitions.yaml#/components/schemas/ParameterValueType
+    ConverterDefinitionType:
+      $ref: ./definitions.yaml#/components/schemas/ConverterDefinitionType
+    DataSourceDefinitionType:
+      $ref: ./definitions.yaml#/components/schemas/DataSourceDefinitionType
+    AttributeMappingType:
+      $ref: ./definitions.yaml#/components/schemas/AttributeMappingType
+    TimeseriesMappingType:
+      $ref: ./definitions.yaml#/components/schemas/TimeseriesMappingType
+    IndicatorPropertyMappingType:
+      $ref: ./definitions.yaml#/components/schemas/IndicatorPropertyMappingType
+    SpatialResourcePropertyMappingType:
+      $ref: ./definitions.yaml#/components/schemas/SpatialResourcePropertyMappingType
+    SourcePosition:
+      type: object
+      properties:
+        structure:
+          type: string
+        row:
+          type: integer
+          minimum: 1
+        featureId:
+          type: string
+          nullable: true
+      required:
+      - structure
+      - row
+      description: Stable source position. CSV first physical line of logical record, XLSX original sheet row, geometry
+        sources one-based feature position. Never a sorted preview index. Flat JSON object arrays use one-based
+        object positions.
+    Finding:
+      type: object
+      properties:
+        severity:
+          enum:
+          - ERROR
+          - WARNING
+          - NOTE
+          - DECISION
+          type: string
+        category:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+        sourcePosition:
+          type: object
+          properties:
+            structure:
+              type: string
+            row:
+              type: integer
+              minimum: 1
+            featureId:
+              type: string
+              nullable: true
+          required:
+          - structure
+          - row
+          description: Stable source position. CSV first physical line of logical record, XLSX original sheet row,
+            geometry sources one-based feature position. Never a sorted preview index. Flat JSON object arrays use
+            one-based object positions.
+          nullable: true
+        method:
+          type: string
+          nullable: true
+        scope:
+          type: string
+          description: Reported checked scope, for example SAMPLE or FULL.
+        count:
+          type: integer
+        reference:
+          type: string
+          nullable: true
+        examples:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourcePosition'
+        thresholdNote:
+          type: string
+          nullable: true
+      required:
+      - severity
+      - category
+      - code
+      - message
+      description: Business categories KEY, TIME_GAP, OUTLIER and GEOMETRY_COUNT distinguish NOT_CHECKABLE from
+        successful checks. Target references are read by the server after current target authorization. Only checks.expectedGeometryCount
+        is a caller-supplied expectation. INVALID_DATE_FIELD identifies an invalid DATE_ field name and its source
+        position. GEOCODING_SKIPPED means address source rows without geocoded geometry.
+    Column:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          enum:
+          - UNKNOWN
+          - DATE
+          - NUMBER
+          - STRING
+          type: string
+        examples:
+          type: array
+          items: {}
+        nullable:
+          type: boolean
+        dateFormat:
+          type: string
+          nullable: true
+      required:
+      - name
+      - type
+      - examples
+      - nullable
+    Structure:
+      type: object
+      properties:
+        name:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/Column'
+        rowCount:
+          type: integer
+      required:
+      - name
+      - columns
+      - rowCount
+    Suggestion:
+      type: object
+      properties:
+        role:
+          enum:
+          - KEY
+          - TIME
+          - VALUE
+          - NAME
+          type: string
+        column:
+          type: string
+        reason:
+          type: string
+        confidence:
+          enum:
+          - NAME_AND_CONTENT
+          - CONTENT
+          - NAME
+          type: string
+      required:
+      - role
+      - column
+      - reason
+      - confidence
+      description: Rule evidence, not a numerical probability. Suggestions never change source data or final mapping.
+    Geometry:
+      type: object
+      properties:
+        type:
+          type: string
+        coordinates:
+          type: array
+          items: {}
+        geometries:
+          type: array
+          items: {}
+      required:
+      - type
+    SourceRow:
+      type: object
+      properties:
+        sourcePosition:
+          $ref: '#/components/schemas/SourcePosition'
+        values:
+          type: object
+          additionalProperties: true
+        geometry:
+          type: object
+          properties:
+            type:
+              type: string
+            coordinates:
+              type: array
+              items: {}
+            geometries:
+              type: array
+              items: {}
+          required:
+          - type
+          nullable: true
+      required:
+      - sourcePosition
+      - values
+      description: Source geometry stays in the declared source CRS. It must not be drawn as WGS84. Use Preview.featureCollection
+        instead.
+    Source:
+      type: object
+      properties:
+        dataSource:
+          description: Holds various information about the datasource for importing new resources
+          type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              description: the type of datasource from which geodata or indicator data should be retrieved
+              enum:
+              - DB
+              - FILE
+              - FTP
+              - HTTP
+              - INLINE
+              - OGCAPI_FEATURES
+            parameters:
+              type: array
+              description: list of additional parameters as key-value-pairs that are required for retrieving datasets
+                from a datasource
+              items:
+                $ref: '#/components/schemas/ParameterValueType'
+          nullable: true
+        filename:
+          type: string
+          nullable: true
+      required:
+      - dataSource
+      description: Source-first analysis returns filename and null dataSource. An error-free final preview returns
+        the legacy FILE NAME definition for existing dry-run and final-import APIs. Legacy storage naming and overwrite
+        behavior remains unchanged.
+    AnalysisRequest:
+      type: object
+      properties:
+        dataSource:
+          $ref: '#/components/schemas/DataSourceDefinitionType'
+        converter:
+          $ref: '#/components/schemas/ConverterDefinitionType'
+        sheet:
+          type: string
+        separator:
+          type: string
+          minLength: 1
+          maxLength: 1
+        encoding:
+          type: string
+        crs:
+          type: string
+        target:
+          $ref: '#/components/schemas/AnalysisTarget'
+      required:
+      - converter
+      description: Supply multipart file or admitted dataSource. Omit target for source-first structure analysis.
+        An optional target preserves legacy early target binding. Shared named FILE sources require the legacy target-bound
+        path.
+    AnalysisResponse:
+      type: object
+      properties:
+        analysisId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        source:
+          $ref: '#/components/schemas/Source'
+        mimeType:
+          type: string
+        encoding:
+          type: string
+        separator:
+          type: string
+          nullable: true
+        selectedStructure:
+          type: string
+        structures:
+          type: array
+          items:
+            $ref: '#/components/schemas/Structure'
+        sampleRows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceRow'
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        crs:
+          type: string
+          nullable: true
+        crsReason:
+          type: string
+        extent:
+          type: array
+          items:
+            type: number
+          minItems: 4
+          maxItems: 4
+          nullable: true
+        geometryTypes:
+          type: array
+          items:
+            type: string
+        truncated:
+          type: boolean
+        timeseriesSuggestions:
+          type: array
+          items:
+            $ref: ./definitions.yaml#/components/schemas/TimeseriesMappingType
+          description: Additive proposals for valid DATE_YYYY-MM-DD column names in a flat JSON object array. Each
+            proposal contains indicatorValueProperty and a fixed timestamp, never an invented timestampProperty.
+            Existing suggestions are unchanged. Invalid DATE_ names produce WARNING/STRUCTURE INVALID_DATE_FIELD
+            with the field name in message and sourcePosition.structure objects at the first affected one-based
+            array row.
+        crsCandidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrsCandidate'
+        crsSuggestion:
+          type: string
+          nullable: true
+      required:
+      - analysisId
+      - expiresAt
+      - source
+      - mimeType
+      - structures
+      - sampleRows
+      - findings
+      - truncated
+    Checks:
+      type: object
+      properties:
+        referenceKeys:
+          type: array
+          items:
+            type: string
+          maxItems: 5000
+        expectedGeometryCount:
+          type: integer
+          minimum: 0
+        timeIntervalMonths:
+          type: integer
+          minimum: 1
+          maximum: 1200
+        outlierIqrFactor:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+      description: Only expectedGeometryCount is a caller-supplied expectation. referenceKeys, timeIntervalMonths
+        and outlierIqrFactor are legacy compatibility fields; they do not replace server-read authorized target
+        references. Missing references produce NOT_CHECKABLE; statistical hints are advisory.
+    PreviewRequest:
+      type: object
+      properties:
+        converter:
+          $ref: '#/components/schemas/ConverterDefinitionType'
+        indicatorPropertyMapping:
+          $ref: '#/components/schemas/PreviewIndicatorPropertyMapping'
+        spatialPropertyMapping:
+          allOf:
+          - $ref: ./definitions.yaml#/components/schemas/SpatialResourcePropertyMappingType
+          - type: object
+            required:
+            - identifierProperty
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+        checks:
+          $ref: '#/components/schemas/Checks'
+        target:
+          $ref: '#/components/schemas/AnalysisTarget'
+        aggregations:
+          type: array
+          nullable: true
+          items:
+            $ref: ./definitions.yaml#/components/schemas/AggregationType
+          description: Optional existing indicator-update definitions in definition order. Each additional target
+            and source key column must be unique. The existing indicator identity is inherited from the effective
+            completion target. Null or empty preserves single-preview behavior.
+      required:
+      - converter
+      oneOf:
+      - required:
+        - indicatorPropertyMapping
+        not:
+          required:
+          - spatialPropertyMapping
+      - required:
+        - spatialPropertyMapping
+        not:
+          required:
+          - indicatorPropertyMapping
+      anyOf:
+      - not:
+          required:
+          - aggregations
+      - properties:
+          aggregations:
+            type: array
+            maxItems: 0
+            nullable: true
+      - required:
+        - indicatorPropertyMapping
+        properties:
+          target:
+            $ref: '#/components/schemas/AggregationTarget'
+      description: Completion check. target is required for source-only sessions; legacy bound sessions may omit
+        it and cannot change it. Every completion request rechecks current target permissions and server reference
+        data, including each additional aggregation target before reference reads or calculation. The complete
+        effective request, including aggregation definitions and metadata, participates in the fingerprint.
+    TimeseriesValue:
+      type: object
+      properties:
+        value:
+          type: number
+          nullable: true
+        timestamp:
+          type: string
+          format: date
+      required:
+      - value
+      - timestamp
+    IndicatorValue:
+      type: object
+      properties:
+        spatialReferenceKey:
+          type: string
+        timeSeriesValueList:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeseriesValue'
+        upperSpatialUnitReferences:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - spatialReferenceKey
+      - timeSeriesValueList
+    ConvertedSpatialResource:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+          nullable: true
+        endDate:
+          type: string
+          nullable: true
+        attributes:
+          type: object
+        geometry:
+          type: object
+          properties:
+            type:
+              type: string
+            coordinates:
+              type: array
+              items: {}
+            geometries:
+              type: array
+              items: {}
+          required:
+          - type
+          nullable: true
+      required:
+      - id
+      - name
+      - geometry
+    PreviewRow:
+      type: object
+      properties:
+        sourcePositions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourcePosition'
+        sourcePosition:
+          type: object
+          properties:
+            structure:
+              type: string
+            row:
+              type: integer
+              minimum: 1
+            featureId:
+              type: string
+              nullable: true
+          required:
+          - structure
+          - row
+          description: Stable source position. CSV first physical line of logical record, XLSX original sheet row,
+            geometry sources one-based feature position. Never a sorted preview index. Flat JSON object arrays use
+            one-based object positions.
+          nullable: true
+        converted:
+          anyOf:
+          - $ref: '#/components/schemas/IndicatorValue'
+          - $ref: '#/components/schemas/ConvertedSpatialResource'
+          - type: object
+            description: Address source values only when GEOCODING_SKIPPED is present; geometry is null and this
+              is not geocoded converter output.
+            properties:
+              geometry:
+                nullable: true
+            required:
+            - geometry
+      required:
+      - sourcePositions
+      - converted
+      description: Grouped indicator rows carry all matching source positions; sourcePosition is the first position
+        for simple table clients.
+    Feature:
+      type: object
+      properties:
+        type:
+          enum:
+          - Feature
+          type: string
+        id:
+          type: string
+        geometry:
+          type: object
+          properties:
+            type:
+              type: string
+            coordinates:
+              type: array
+              items: {}
+            geometries:
+              type: array
+              items: {}
+          required:
+          - type
+          nullable: true
+        properties:
+          type: object
+      required:
+      - type
+      - geometry
+      - properties
+    FeatureCollection:
+      type: object
+      properties:
+        type:
+          enum:
+          - FeatureCollection
+          type: string
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feature'
+      required:
+      - type
+      - features
+    PreviewResponse:
+      type: object
+      properties:
+        analysisId:
+          type: string
+        configurationFingerprint:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        outputCrs:
+          enum:
+          - EPSG:4326
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRow'
+        featureCollection:
+          $ref: '#/components/schemas/FeatureCollection'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        truncated:
+          type: boolean
+        checkedRows:
+          type: integer
+        aggregations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AggregationPreview'
+          description: Empty without aggregation definitions. Actual separately authorized target results in
+            definition order. Root rows, featureCollection and checkedRows remain the base preview.
+        source:
+          description: Source-first analysis returns filename and null dataSource. An error-free final preview returns
+            the legacy FILE NAME definition for existing dry-run and final-import APIs. Legacy storage naming and
+            overwrite behavior remains unchanged.
+          type: object
+          properties:
+            dataSource:
+              description: Holds various information about the datasource for importing new resources
+              type: object
+              required:
+              - type
+              properties:
+                type:
+                  type: string
+                  description: the type of datasource from which geodata or indicator data should be retrieved
+                  enum:
+                  - DB
+                  - FILE
+                  - FTP
+                  - HTTP
+                  - INLINE
+                  - OGCAPI_FEATURES
+                parameters:
+                  type: array
+                  description: list of additional parameters as key-value-pairs that are required for retrieving
+                    datasets from a datasource
+                  items:
+                    $ref: '#/components/schemas/ParameterValueType'
+              nullable: true
+            filename:
+              type: string
+              nullable: true
+          required:
+          - dataSource
+          nullable: true
+      required:
+      - analysisId
+      - configurationFingerprint
+      - outputCrs
+      - rows
+      - featureCollection
+      - findings
+      - truncated
+      - checkedRows
+      description: Bounded actual converter output in EPSG:4326. With GEOCODING_SKIPPED the rows are explicitly
+        source values without geocoding. checkedRows counts inspected source rows; truncated limits displayed results,
+        not the import source. Only an error-free completion stages source for existing dry-run/final-import APIs.
+        Those endpoints retain independent authorization and remain required.
+    Error:
+      type: object
+      properties:
+        code:
+          enum:
+          - ANALYSIS_REJECTED
+          - ANALYSIS_FAILED
+          - JSON_ARRAY_INVALID
+          - AGGREGATION_INVALID
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+      description: JSON_ARRAY_INVALID reports unsupported flat-array structure with HTTP 400 and a safe message
+        identifying array row/field or JSON line/column. AGGREGATION_INVALID rejects incomplete or duplicate
+        aggregation definitions or an unsupported effective target before conversion. Unknown function strings
+        fail JSON enum binding. Other existing rejection/failure codes remain unchanged.
+    AggregationTarget:
+      allOf:
+      - $ref: '#/components/schemas/AnalysisTarget'
+      - type: object
+        properties:
+          resourceType:
+            type: string
+            enum:
+            - INDICATOR
+          resourceId:
+            type: string
+            pattern: '\S'
+          spatialUnitId:
+            type: string
+            pattern: '\S'
+      description: Existing indicator only. Every additional target inherits the effective base resourceId and
+        returns the real spatialUnitId resolved server-side from the name in indicatorPutBody.applicableSpatialUnit.
+        Resolution uses the accessible SpatialUnitsApi catalogue with the current user token. Missing,
+        inaccessible or ambiguous names block preview and source release. Resolved identities must differ from
+        the base and each other and participate in the configuration fingerprint. Metadata grants no access. Current write
+        access and references are checked independently for every effective target.
+    AggregationPreviewRow:
+      allOf:
+      - $ref: '#/components/schemas/PreviewRow'
+      - type: object
+        properties:
+          converted:
+            $ref: '#/components/schemas/IndicatorValue'
+          sourcePositions:
+            type: array
+            maxItems: 5
+            items:
+              $ref: '#/components/schemas/SourcePosition'
+      description: Actual calculated IndicatorValue for this target. At most five actual source positions are
+        examples, not exhaustive provenance. Group keys and timestamps are sorted ascending.
+    AggregationPreview:
+      type: object
+      required:
+      - target
+      - aggregateFunction
+      - spatialReferenceKeyProperty
+      - rows
+      - findings
+      - checkedRows
+      - totalRows
+      - truncated
+      properties:
+        target:
+          $ref: '#/components/schemas/AggregationTarget'
+        aggregateFunction:
+          $ref: ./definitions.yaml#/components/schemas/AggregationType/properties/aggregateFunction
+        spatialReferenceKeyProperty:
+          type: string
+          pattern: '\S'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AggregationPreviewRow'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        checkedRows:
+          type: integer
+          minimum: 0
+          description: Number of completely examined source rows.
+        totalRows:
+          type: integer
+          minimum: 0
+          description: Number of actually calculated spatial groups before the display limit.
+        truncated:
+          type: boolean
+          description: True when totalRows exceeds the requested per-target limit.
+      description: Actual existing IndicatorCalculator output, calculated and never stored by preview. The
+        request limit (1 to 100, default 50) applies separately per target after full bounded calculation.
+        AGGREGATION_CALCULATED identifies calculated values and the five-position example limit. Target findings
+        use this target's authorized server-read references. Blocking ERROR findings also appear in root findings
+        and prevent source release. Missing domain references remain NOT_CHECKABLE.
+    AnalysisTarget:
+      type: object
+      properties:
+        resourceType:
+          type: string
+          enum:
+          - INDICATOR
+          - SPATIAL_UNIT
+          - GEORESOURCE
+        resourceId:
+          type: string
+          nullable: true
+        spatialUnitId:
+          type: string
+          nullable: true
+      required:
+      - resourceType
+      - resourceId
+      - spatialUnitId
+      description: Existing or creation destination. INDICATOR requires spatialUnitId; other types require null.
+        Current target permissions are checked at completion.
+    PreviewIndicatorPropertyMapping:
+      allOf:
+      - $ref: ./definitions.yaml#/components/schemas/IndicatorPropertyMappingType
+      - type: object
+        required:
+        - timeseriesMappings
+        properties:
+          timeseriesMappings:
+            type: array
+            minItems: 1
+            items:
+              $ref: ./definitions.yaml#/components/schemas/TimeseriesMappingType
+    CrsCandidate:
+      type: object
+      properties:
+        code:
+          type: string
+        fits:
+          type: boolean
+        reason:
+          type: string
