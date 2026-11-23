@@ -9023,11 +9023,13 @@ components:
           format: int64
           minimum: 1
           readOnly: true
+          x-field-extra-annotation: '@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)'
           description: Only for already visible marked joins. Current generation for expectedGeneration. Absence does not
             authorize legacy-join conversion.
         privateResultState:
           type: string
           readOnly: true
+          x-field-extra-annotation: '@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)'
           enum:
           - ACTIVE
           - BLOCKED
