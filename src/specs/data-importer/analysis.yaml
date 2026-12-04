@@ -68,7 +68,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Owner/global session or retained-memory admission limit reached.
+          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code ANALYSIS_REJECTED for target-bound analysis.
           content:
             application/json:
               schema:
@@ -136,7 +136,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Owner/global session or retained-memory admission limit reached.
+          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code ANALYSIS_REJECTED.
           content:
             application/json:
               schema:
@@ -426,7 +426,8 @@ components:
       - dataSource
       description: Source-first analysis returns filename and null dataSource. An error-free final preview returns
         the legacy FILE NAME definition for existing dry-run and final-import APIs. Legacy storage naming and overwrite
-        behavior remains unchanged.
+        behavior remains unchanged. The released FILE reference is bound to its owner and remains usable by that owner
+        after DELETE /analysis/{id}; it expires after kommonitor.importer.release-ttl (default 24h).
     AnalysisRequest:
       type: object
       properties:
@@ -794,7 +795,8 @@ components:
         source:
           description: Source-first analysis returns filename and null dataSource. An error-free final preview returns
             the legacy FILE NAME definition for existing dry-run and final-import APIs. Legacy storage naming and
-            overwrite behavior remains unchanged.
+            overwrite behavior remains unchanged. The released FILE reference is bound to its owner and remains usable
+            by that owner after DELETE /analysis/{id}; it expires after kommonitor.importer.release-ttl (default 24h).
           type: object
           properties:
             dataSource:
