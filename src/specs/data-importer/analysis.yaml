@@ -68,7 +68,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code ANALYSIS_REJECTED for target-bound analysis.
+          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code RELEASE_QUOTA_EXCEEDED.
           content:
             application/json:
               schema:
@@ -136,7 +136,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code ANALYSIS_REJECTED.
+          description: Owner/global session or retained-memory admission limit reached, or the released-file quota (default 128) is full. A full quota returns code RELEASE_QUOTA_EXCEEDED.
           content:
             application/json:
               schema:
@@ -857,6 +857,7 @@ components:
           - TARGET_FORBIDDEN
           - ANALYSIS_TIMEOUT
           - UNKNOWN_SPATIAL_UNIT
+          - RELEASE_QUOTA_EXCEEDED
           type: string
         message:
           type: string
@@ -872,7 +873,8 @@ components:
         ANALYSIS_UNAUTHORIZED reports HTTP 401 when target creation requires a verified user token.
         TARGET_FORBIDDEN reports HTTP 403 for unavailable targets or missing write or creation permissions.
         ANALYSIS_TIMEOUT reports HTTP 422 when the analysis time budget is exceeded. UNKNOWN_SPATIAL_UNIT reports
-        HTTP 422 when the target spatial unit is unknown or ambiguous. Other existing rejection/failure codes remain unchanged.
+        HTTP 422 when the target spatial unit is unknown or ambiguous. RELEASE_QUOTA_EXCEEDED reports HTTP 429 when
+        the released-file quota is full. Other existing rejection/failure codes remain unchanged.
     AggregationTarget:
       allOf:
       - $ref: '#/components/schemas/AnalysisTarget'
