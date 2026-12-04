@@ -43,6 +43,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: The import target is unavailable or the caller lacks write or creation permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: Source or analysis missing, foreign or expired.
           content:
@@ -51,6 +57,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           description: Configured source/archive/structure resource limit exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Analysis time budget exceeded or the target spatial unit is unknown.
           content:
             application/json:
               schema:
@@ -99,6 +111,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: An import or aggregation target is unavailable or the caller lacks write or creation permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: Source or analysis missing, foreign or expired.
           content:
@@ -107,6 +125,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           description: Configured source/archive/structure resource limit exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Analysis time budget exceeded or a target spatial unit could not be resolved uniquely.
           content:
             application/json:
               schema:
@@ -824,6 +848,13 @@ components:
           - ANALYSIS_FAILED
           - JSON_ARRAY_INVALID
           - AGGREGATION_INVALID
+          - WEB_SOURCE_FETCH_FAILED
+          - XLS_NOT_SUPPORTED
+          - SOURCE_TARGET_REQUIRED
+          - ANALYSIS_UNAUTHORIZED
+          - TARGET_FORBIDDEN
+          - ANALYSIS_TIMEOUT
+          - UNKNOWN_SPATIAL_UNIT
           type: string
         message:
           type: string
@@ -833,7 +864,13 @@ components:
       description: JSON_ARRAY_INVALID reports unsupported flat-array structure with HTTP 400 and a safe message
         identifying array row/field or JSON line/column. AGGREGATION_INVALID rejects incomplete or duplicate
         aggregation definitions or an unsupported effective target before conversion. Unknown function strings
-        fail JSON enum binding. Other existing rejection/failure codes remain unchanged.
+        fail JSON enum binding. WEB_SOURCE_FETCH_FAILED reports an unreachable web source with HTTP 400 and a message
+        without URLs or transport details. XLS_NOT_SUPPORTED rejects legacy XLS with HTTP 400. SOURCE_TARGET_REQUIRED
+        reports HTTP 400 when an existing server-side file is requested without a verified import target.
+        ANALYSIS_UNAUTHORIZED reports HTTP 401 when target creation requires a verified user token.
+        TARGET_FORBIDDEN reports HTTP 403 for unavailable targets or missing write or creation permissions.
+        ANALYSIS_TIMEOUT reports HTTP 422 when the analysis time budget is exceeded. UNKNOWN_SPATIAL_UNIT reports
+        HTTP 422 when the target spatial unit is unknown or ambiguous. Other existing rejection/failure codes remain unchanged.
     AggregationTarget:
       allOf:
       - $ref: '#/components/schemas/AnalysisTarget'
